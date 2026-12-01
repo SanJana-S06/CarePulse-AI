@@ -1,0 +1,33 @@
+# Python environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# Runtime SQLite databases (auto-created & seeded on startup from data/hospital_records.csv)
+backend/*.db
+*.sqlite
+*.sqlite3
+
+# Secrets & local environment files
+.env
+.env.*
+*.pem
+*.key
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
