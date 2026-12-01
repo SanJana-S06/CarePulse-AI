@@ -50,14 +50,12 @@ export default function RemindersCenter({ reminders, onRefresh }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Patient Engagement &amp; Reminders Center</h1>
-          <p className="page-subtitle">
-            In-app and SMS reminders stored in SQLite. Patient confirmations automatically transition visits to Confirmed.
-          </p>
+          <h1 className="page-title">Reminders &amp; Notifications</h1>
+          <div className="page-meta tabular">{filtered.length} notification(s)</div>
         </div>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={handleBulk}>
-          <BellRing size={15} />
-          {busy ? 'Dispatching...' : 'Send Bulk High-Risk Reminders'}
+          <BellRing size={14} />
+          {busy ? 'Dispatching...' : 'Remind High-Risk'}
         </button>
       </div>
 

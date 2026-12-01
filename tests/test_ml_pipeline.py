@@ -70,13 +70,21 @@ def test_saved_model_predicts_on_unseen_and_partial_inputs() -> None:
     assert 0.0 <= res["no_show_probability"] <= 1.0
     assert res["risk_category"] in {"Low", "Medium", "High"}
     assert res["revenue_at_risk"] == round(200.0 * res["no_show_probability"], 2)
+    assert len(res["shap_factors"]) > 0
+    assert "shap_value" in res["shap_factors"][0]
 
 
 def test_evaluation_report_has_genuine_metrics() -> None:
     report = json.loads(EVAL_PATH.read_text(encoding="utf-8"))
     assert "Logistic Regression" in report["models_compared"]
     assert "Random Forest" in report["models_compared"]
+    assert "Baseline XGBoost" in report["models_compared"]
+    assert "Tuned XGBoost" in report["models_compared"]
+    assert report["xgboost_installed"] is True
     assert report["selected_model"] in report["models_compared"]
     cal = report["calibrated_production_metrics"]
     assert 0.5 < cal["roc_auc"] < 1.0
     assert 0.1 < cal["pr_auc"] < 1.0
+    assert len(report["threshold_sweep"]) >= 9
+    assert len(report["calibration_diagram"]["calibrated"]["bins"]) >= 5
+    assert len(report["shap_global_summary"]) >= 5

@@ -26,6 +26,87 @@ DEPARTMENTS = [
     "Outpatient Clinic",
 ]
 
+DEFAULT_INDIAN_DOCTORS = [
+    {
+        "name": "Dr. Rajeshwari Iyer",
+        "department": "General Medicine",
+        "morning_start": "09:00",
+        "morning_end": "13:30",
+        "evening_start": "16:00",
+        "evening_end": "20:00",
+        "slot_duration_min": 30,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 150.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 2,
+    },
+    {
+        "name": "Dr. Arvind Deshmukh",
+        "department": "Cardiology",
+        "morning_start": "09:00",
+        "morning_end": "13:30",
+        "evening_start": "16:00",
+        "evening_end": "20:00",
+        "slot_duration_min": 45,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 185.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 2,
+    },
+    {
+        "name": "Dr. Meenakshi Krishnan",
+        "department": "Endocrinology",
+        "morning_start": "09:00",
+        "morning_end": "13:30",
+        "evening_start": "16:00",
+        "evening_end": "20:00",
+        "slot_duration_min": 30,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 175.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 2,
+    },
+    {
+        "name": "Dr. Karthik Subramanian",
+        "department": "Pediatrics",
+        "morning_start": "09:00",
+        "morning_end": "13:30",
+        "evening_start": "16:00",
+        "evening_end": "20:00",
+        "slot_duration_min": 30,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 140.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 2,
+    },
+    {
+        "name": "Dr. Sneha Kulkarni",
+        "department": "Rehabilitation",
+        "morning_start": "09:30",
+        "morning_end": "13:15",
+        "evening_start": "16:00",
+        "evening_end": "19:45",
+        "slot_duration_min": 45,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 165.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 2,
+    },
+    {
+        "name": "Dr. Vikramaditya Nair",
+        "department": "Outpatient Clinic",
+        "morning_start": "09:00",
+        "morning_end": "13:30",
+        "evening_start": "16:00",
+        "evening_end": "20:00",
+        "slot_duration_min": 30,
+        "working_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "consultation_fee": 120.0,
+        "allow_overbooking": 1,
+        "max_overbook_per_day": 3,
+    },
+]
+
 
 @contextmanager
 def get_connection(db_path: Path = DEFAULT_DB_PATH) -> Iterator[sqlite3.Connection]:
@@ -47,6 +128,23 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
     with get_connection(db_path) as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS doctors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                department TEXT NOT NULL,
+                morning_start TEXT NOT NULL DEFAULT '09:00',
+                morning_end TEXT NOT NULL DEFAULT '13:30',
+                evening_start TEXT NOT NULL DEFAULT '16:00',
+                evening_end TEXT NOT NULL DEFAULT '20:00',
+                slot_duration_min INTEGER NOT NULL DEFAULT 30,
+                working_days TEXT NOT NULL DEFAULT 'Mon,Tue,Wed,Thu,Fri,Sat',
+                consultation_fee REAL NOT NULL DEFAULT 150.0,
+                allow_overbooking INTEGER NOT NULL DEFAULT 1,
+                max_overbook_per_day INTEGER NOT NULL DEFAULT 2,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS appointments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 patient_name TEXT NOT NULL,
@@ -55,6 +153,9 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 age INTEGER NOT NULL,
                 neighbourhood TEXT NOT NULL,
                 department TEXT NOT NULL,
+                doctor_id INTEGER,
+                slot_time TEXT NOT NULL DEFAULT '09:00',
+                is_overbooked INTEGER NOT NULL DEFAULT 0,
                 scheduled_day TEXT NOT NULL,
                 appointment_day TEXT NOT NULL,
                 scholarship INTEGER NOT NULL DEFAULT 0,
@@ -70,7 +171,8 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 revenue_at_risk REAL NOT NULL,
                 notes TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE SET NULL
             );
 
             CREATE TABLE IF NOT EXISTS reminders (
@@ -89,13 +191,99 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS waitlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_name TEXT NOT NULL,
+                patient_code TEXT NOT NULL,
+                gender TEXT NOT NULL,
+                age INTEGER NOT NULL,
+                neighbourhood TEXT NOT NULL,
+                department TEXT NOT NULL,
+                preferred_date TEXT NOT NULL,
+                preferred_session TEXT NOT NULL DEFAULT 'Any',
+                urgency TEXT NOT NULL DEFAULT 'Normal',
+                scholarship INTEGER NOT NULL DEFAULT 0,
+                hypertension INTEGER NOT NULL DEFAULT 0,
+                diabetes INTEGER NOT NULL DEFAULT 0,
+                alcoholism INTEGER NOT NULL DEFAULT 0,
+                handicap INTEGER NOT NULL DEFAULT 0,
+                sms_received INTEGER NOT NULL DEFAULT 1,
+                consultation_fee REAL NOT NULL DEFAULT 150.0,
+                predicted_no_show_prob REAL NOT NULL DEFAULT 0.2,
+                status TEXT NOT NULL DEFAULT 'Waiting',
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS scheduling_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_type TEXT NOT NULL,
+                severity TEXT NOT NULL DEFAULT 'Warning',
+                doctor_id INTEGER,
+                appointment_id INTEGER,
+                slot_date TEXT NOT NULL,
+                slot_time TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                expected_revenue_recovered REAL NOT NULL DEFAULT 0.0,
+                is_dismissed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE SET NULL,
+                FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS idx_appointments_patient_code ON appointments(patient_code);
             CREATE INDEX IF NOT EXISTS idx_appointments_status ON appointments(status);
             CREATE INDEX IF NOT EXISTS idx_appointments_risk ON appointments(risk_category);
             CREATE INDEX IF NOT EXISTS idx_reminders_appt_id ON reminders(appointment_id);
             CREATE INDEX IF NOT EXISTS idx_reminders_patient_code ON reminders(patient_code);
+            CREATE INDEX IF NOT EXISTS idx_waitlist_status ON waitlist(status);
             """
         )
+
+        # Safe migration for pre-existing appointments tables
+        existing_cols = {
+            r["name"] for r in conn.execute("PRAGMA table_info(appointments)").fetchall()
+        }
+        if "doctor_id" not in existing_cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN doctor_id INTEGER;")
+        if "slot_time" not in existing_cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN slot_time TEXT NOT NULL DEFAULT '09:00';")
+        if "is_overbooked" not in existing_cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN is_overbooked INTEGER NOT NULL DEFAULT 0;")
+
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_appointments_doctor_day ON appointments(doctor_id, appointment_day);"
+        )
+
+        # Ensure default Indian OPD doctors exist if doctors table is empty
+        doc_count = conn.execute("SELECT COUNT(*) FROM doctors").fetchone()[0]
+        if doc_count == 0:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for doc in DEFAULT_INDIAN_DOCTORS:
+                conn.execute(
+                    """
+                    INSERT INTO doctors (
+                        name, department, morning_start, morning_end, evening_start, evening_end,
+                        slot_duration_min, working_days, consultation_fee, allow_overbooking,
+                        max_overbook_per_day, is_active, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    """,
+                    (
+                        doc["name"],
+                        doc["department"],
+                        doc["morning_start"],
+                        doc["morning_end"],
+                        doc["evening_start"],
+                        doc["evening_end"],
+                        doc["slot_duration_min"],
+                        doc["working_days"],
+                        doc["consultation_fee"],
+                        doc["allow_overbooking"],
+                        doc["max_overbook_per_day"],
+                        now_iso,
+                    ),
+                )
 
 
 def compute_effective_revenue_at_risk(
@@ -127,6 +315,38 @@ def _derive_department_and_fee(row: pd.Series) -> tuple[str, float]:
     return "General Medicine", 150.0
 
 
+def _generate_slot_times_for_doctor(doc: dict[str, Any]) -> list[str]:
+    """Generate HH:MM OPD slot start times for morning and evening sessions."""
+    duration = int(doc.get("slot_duration_min", 30))
+    slots: list[str] = []
+
+    for start_key, end_key in (("morning_start", "morning_end"), ("evening_start", "evening_end")):
+        start_str = str(doc.get(start_key, "")).strip()
+        end_str = str(doc.get(end_key, "")).strip()
+        if not start_str or not end_str:
+            continue
+        sh, sm = map(int, start_str.split(":"))
+        eh, em = map(int, end_str.split(":"))
+        cur = sh * 60 + sm
+        end_min = eh * 60 + em
+        while cur + duration <= end_min:
+            slots.append(f"{cur // 60:02d}:{cur % 60:02d}")
+            cur += duration
+    return slots or ["09:00"]
+
+
+def _resolve_doctor_for_department(conn: sqlite3.Connection, department: str) -> Optional[dict[str, Any]]:
+    row = conn.execute(
+        "SELECT * FROM doctors WHERE department = ? AND is_active = 1 ORDER BY id ASC LIMIT 1",
+        (department,),
+    ).fetchone()
+    if not row:
+        row = conn.execute(
+            "SELECT * FROM doctors WHERE is_active = 1 ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def seed_database_from_csv(
     predictor: NoShowPredictor,
     db_path: Path = DEFAULT_DB_PATH,
@@ -141,8 +361,16 @@ def seed_database_from_csv(
         if existing_count > 0 and not force:
             return 0
         if force:
+            conn.execute("DELETE FROM scheduling_alerts;")
+            conn.execute("DELETE FROM waitlist;")
             conn.execute("DELETE FROM reminders;")
             conn.execute("DELETE FROM appointments;")
+
+        doctors = [dict(r) for r in conn.execute("SELECT * FROM doctors ORDER BY id ASC").fetchall()]
+        dept_to_doc: dict[str, dict[str, Any]] = {}
+        for d in doctors:
+            dept_to_doc.setdefault(d["department"], d)
+        dept_slot_lists = {dept: _generate_slot_times_for_doctor(doc) for dept, doc in dept_to_doc.items()}
 
         df = read_raw_hospital_csv(csv_path)
         sched_dt = pd.to_datetime(df["ScheduledDay"], errors="coerce", utc=True).dt.tz_localize(None)
@@ -172,6 +400,7 @@ def seed_database_from_csv(
         today_norm = pd.Timestamp(datetime.now(timezone.utc).date())
         now_iso = datetime.now(timezone.utc).isoformat()
 
+        used_slots: set[tuple[int, str, str]] = set()
         prepared_rows: list[dict[str, Any]] = []
         for idx, row in sampled.iterrows():
             orig_appt = row["_appt_dt"].normalize()
@@ -179,8 +408,6 @@ def seed_database_from_csv(
             lead_delta_days = int((orig_appt - orig_sched.normalize()).days)
 
             # Shift in exact multiples of 7 days to preserve day-of-week features identically
-            # First 30 records are placed in the past week (completed / actual no-show outcomes),
-            # remaining 90 records are placed in today .. +14 days (upcoming active schedule).
             target_offset_days = (-7 + (idx % 7)) if idx < 30 else (idx % 14)
             approx_target_appt = today_norm + timedelta(days=target_offset_days)
             days_diff = (approx_target_appt - orig_appt).days
@@ -189,7 +416,23 @@ def seed_database_from_csv(
             shifted_appt = orig_appt + timedelta(days=weeks_shift)
             shifted_sched = orig_sched + timedelta(days=weeks_shift)
 
+            # Avoid Sunday for Indian Mon-Sat OPD active schedule if shifted onto Sunday
+            if idx >= 30 and shifted_appt.weekday() == 6:
+                shifted_appt += timedelta(days=1)
+                shifted_sched += timedelta(days=1)
+
             dept, fee = _derive_department_and_fee(row)
+            doc = dept_to_doc.get(dept) or doctors[0]
+            doc_id = int(doc["id"])
+            appt_date_str = shifted_appt.strftime("%Y-%m-%d")
+            candidate_slots = dept_slot_lists.get(dept, ["09:00"])
+            chosen_slot = candidate_slots[idx % len(candidate_slots)]
+            for s in candidate_slots:
+                if (doc_id, appt_date_str, s) not in used_slots:
+                    chosen_slot = s
+                    break
+            used_slots.add((doc_id, appt_date_str, chosen_slot))
+
             patient_code = f"PT-{1001 + idx}"
             patient_name = f"Patient {patient_code}"
 
@@ -206,8 +449,11 @@ def seed_database_from_csv(
                     "age": int(row["Age"]),
                     "neighbourhood": str(row["Neighbourhood"]).strip().upper(),
                     "department": dept,
+                    "doctor_id": doc_id,
+                    "slot_time": chosen_slot,
+                    "is_overbooked": 0,
                     "scheduled_day": shifted_sched.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "appointment_day": shifted_appt.strftime("%Y-%m-%d"),
+                    "appointment_day": appt_date_str,
                     "scholarship": int(row["Scholarship"]),
                     "hypertension": int(row["Hipertension"]),
                     "diabetes": int(row["Diabetes"]),
@@ -234,11 +480,12 @@ def seed_database_from_csv(
                 """
                 INSERT INTO appointments (
                     patient_name, patient_code, gender, age, neighbourhood, department,
+                    doctor_id, slot_time, is_overbooked,
                     scheduled_day, appointment_day, scholarship, hypertension, diabetes,
                     alcoholism, handicap, sms_received, consultation_fee, status,
                     no_show_probability, risk_category, revenue_at_risk, notes,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     row_data["patient_name"],
@@ -247,6 +494,9 @@ def seed_database_from_csv(
                     row_data["age"],
                     row_data["neighbourhood"],
                     row_data["department"],
+                    row_data["doctor_id"],
+                    row_data["slot_time"],
+                    row_data["is_overbooked"],
                     row_data["scheduled_day"],
                     row_data["appointment_day"],
                     row_data["scholarship"],
@@ -285,7 +535,7 @@ def seed_database_from_csv(
                     "In-App",
                     f"Upcoming {row_data['department']} Appointment Reminder",
                     (
-                        f"Your {row_data['department']} visit is scheduled for {row_data['appointment_day']}. "
+                        f"Your {row_data['department']} visit is scheduled for {row_data['appointment_day']} at {row_data['slot_time']}. "
                         f"Please confirm attendance or reschedule early so another patient can be accommodated."
                     ),
                     pred["risk_category"],
@@ -295,8 +545,240 @@ def seed_database_from_csv(
                 ),
             )
 
+        # Create initial controlled-overbooking opportunity alerts for high-risk upcoming slots
+        for appt_id, row_data, pred in inserted_high_risk[:6]:
+            doc_obj = next((d for d in doctors if int(d["id"]) == row_data["doctor_id"]), doctors[0])
+            conn.execute(
+                """
+                INSERT INTO scheduling_alerts (
+                    alert_type, severity, doctor_id, appointment_id, slot_date, slot_time,
+                    title, message, expected_revenue_recovered, is_dismissed, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    "Overbooking Opportunity",
+                    "Warning",
+                    row_data["doctor_id"],
+                    appt_id,
+                    row_data["appointment_day"],
+                    row_data["slot_time"],
+                    f"Overbooking Eligible: {doc_obj['name']} ({row_data['appointment_day']} {row_data['slot_time']})",
+                    (
+                        f"{row_data['patient_code']} has {round(pred['no_show_probability'] * 100, 1)}% predicted no-show risk "
+                        f"(${round(row_data['consultation_fee'] * pred['no_show_probability'], 2)} at risk). "
+                        f"Slot open for 1 controlled standby booking."
+                    ),
+                    round(float(row_data["consultation_fee"]) * 0.80, 2),
+                    now_iso,
+                ),
+            )
+
+        # Seed 8 realistic waitlist patients sampled from the remaining dataset records
+        waitlist_sample = df.sample(n=8, random_state=99).reset_index(drop=True)
+        urgencies = ["Urgent", "Priority", "Normal", "Priority", "Normal", "Urgent", "Normal", "Priority"]
+        sessions = ["Morning", "Evening", "Any", "Morning", "Evening", "Any", "Morning", "Evening"]
+        wl_rows = []
+        for w_idx, w_row in waitlist_sample.iterrows():
+            dept, fee = _derive_department_and_fee(w_row)
+            pref_dt = today_norm + timedelta(days=(w_idx % 4) + 1)
+            if pref_dt.weekday() == 6:
+                pref_dt += timedelta(days=1)
+            wl_rows.append(
+                {
+                    "patient_name": f"Waitlist Patient WL-{201 + w_idx}",
+                    "patient_code": f"WL-{201 + w_idx}",
+                    "gender": str(w_row["Gender"]).strip().upper(),
+                    "age": int(w_row["Age"]),
+                    "neighbourhood": str(w_row["Neighbourhood"]).strip().upper(),
+                    "department": dept,
+                    "preferred_date": pref_dt.strftime("%Y-%m-%d"),
+                    "preferred_session": sessions[w_idx],
+                    "urgency": urgencies[w_idx],
+                    "scholarship": int(w_row["Scholarship"]),
+                    "hypertension": int(w_row["Hipertension"]),
+                    "diabetes": int(w_row["Diabetes"]),
+                    "alcoholism": int(w_row["Alcoholism"]),
+                    "handicap": int(w_row["Handcap"]),
+                    "sms_received": 1,
+                    "consultation_fee": fee,
+                    "scheduled_day": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "appointment_day": pref_dt.strftime("%Y-%m-%d"),
+                }
+            )
+        wl_preds = predictor.predict_batch(wl_rows)
+        for w_data, w_pred in zip(wl_rows, wl_preds):
+            conn.execute(
+                """
+                INSERT INTO waitlist (
+                    patient_name, patient_code, gender, age, neighbourhood, department,
+                    preferred_date, preferred_session, urgency, scholarship, hypertension,
+                    diabetes, alcoholism, handicap, sms_received, consultation_fee,
+                    predicted_no_show_prob, status, notes, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Waiting', ?, ?)
+                """,
+                (
+                    w_data["patient_name"],
+                    w_data["patient_code"],
+                    w_data["gender"],
+                    w_data["age"],
+                    w_data["neighbourhood"],
+                    w_data["department"],
+                    w_data["preferred_date"],
+                    w_data["preferred_session"],
+                    w_data["urgency"],
+                    w_data["scholarship"],
+                    w_data["hypertension"],
+                    w_data["diabetes"],
+                    w_data["alcoholism"],
+                    w_data["handicap"],
+                    w_data["sms_received"],
+                    w_data["consultation_fee"],
+                    w_pred["no_show_probability"],
+                    "Ready for Smart OPD Slot Optimization",
+                    now_iso,
+                ),
+            )
+
         conn.commit()
         return len(prepared_rows)
+
+
+def backfill_opd_schedule_data(
+    predictor: NoShowPredictor,
+    db_path: Path = DEFAULT_DB_PATH,
+    csv_path: Path = DEFAULT_CSV_PATH,
+) -> None:
+    """Upgrade an existing pre-Module-3 SQLite database with doctors, slots, waitlist, and alerts."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        doctors = [dict(r) for r in conn.execute("SELECT * FROM doctors ORDER BY id ASC").fetchall()]
+        if not doctors:
+            return
+        dept_to_doc = {}
+        for d in doctors:
+            dept_to_doc.setdefault(d["department"], d)
+        dept_slots = {dept: _generate_slot_times_for_doctor(doc) for dept, doc in dept_to_doc.items()}
+
+        unassigned = conn.execute(
+            "SELECT id, department, appointment_day FROM appointments WHERE doctor_id IS NULL"
+        ).fetchall()
+        for idx, row in enumerate(unassigned):
+            doc = dept_to_doc.get(row["department"]) or doctors[0]
+            slots = dept_slots.get(row["department"], ["09:00"])
+            slot = slots[idx % len(slots)]
+            conn.execute(
+                "UPDATE appointments SET doctor_id = ?, slot_time = ? WHERE id = ?",
+                (int(doc["id"]), slot, int(row["id"])),
+            )
+
+        wl_count = conn.execute("SELECT COUNT(*) FROM waitlist").fetchone()[0]
+        if wl_count == 0:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            today_norm = pd.Timestamp(datetime.now(timezone.utc).date())
+            df = read_raw_hospital_csv(csv_path)
+            valid = (df["Age"] >= 0) & (df["Age"] <= 115) & df["No-show"].isin(["Yes", "No"])
+            waitlist_sample = df.loc[valid].sample(n=8, random_state=99).reset_index(drop=True)
+            urgencies = ["Urgent", "Priority", "Normal", "Priority", "Normal", "Urgent", "Normal", "Priority"]
+            sessions = ["Morning", "Evening", "Any", "Morning", "Evening", "Any", "Morning", "Evening"]
+            wl_rows = []
+            for w_idx, w_row in waitlist_sample.iterrows():
+                dept, fee = _derive_department_and_fee(w_row)
+                pref_dt = today_norm + timedelta(days=(w_idx % 4) + 1)
+                if pref_dt.weekday() == 6:
+                    pref_dt += timedelta(days=1)
+                wl_rows.append(
+                    {
+                        "patient_name": f"Waitlist Patient WL-{201 + w_idx}",
+                        "patient_code": f"WL-{201 + w_idx}",
+                        "gender": str(w_row["Gender"]).strip().upper(),
+                        "age": int(w_row["Age"]),
+                        "neighbourhood": str(w_row["Neighbourhood"]).strip().upper(),
+                        "department": dept,
+                        "preferred_date": pref_dt.strftime("%Y-%m-%d"),
+                        "preferred_session": sessions[w_idx],
+                        "urgency": urgencies[w_idx],
+                        "scholarship": int(w_row["Scholarship"]),
+                        "hypertension": int(w_row["Hipertension"]),
+                        "diabetes": int(w_row["Diabetes"]),
+                        "alcoholism": int(w_row["Alcoholism"]),
+                        "handicap": int(w_row["Handcap"]),
+                        "sms_received": 1,
+                        "consultation_fee": fee,
+                        "scheduled_day": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "appointment_day": pref_dt.strftime("%Y-%m-%d"),
+                    }
+                )
+            wl_preds = predictor.predict_batch(wl_rows)
+            for w_data, w_pred in zip(wl_rows, wl_preds):
+                conn.execute(
+                    """
+                    INSERT INTO waitlist (
+                        patient_name, patient_code, gender, age, neighbourhood, department,
+                        preferred_date, preferred_session, urgency, scholarship, hypertension,
+                        diabetes, alcoholism, handicap, sms_received, consultation_fee,
+                        predicted_no_show_prob, status, notes, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Waiting', ?, ?)
+                    """,
+                    (
+                        w_data["patient_name"],
+                        w_data["patient_code"],
+                        w_data["gender"],
+                        w_data["age"],
+                        w_data["neighbourhood"],
+                        w_data["department"],
+                        w_data["preferred_date"],
+                        w_data["preferred_session"],
+                        w_data["urgency"],
+                        w_data["scholarship"],
+                        w_data["hypertension"],
+                        w_data["diabetes"],
+                        w_data["alcoholism"],
+                        w_data["handicap"],
+                        w_data["sms_received"],
+                        w_data["consultation_fee"],
+                        w_pred["no_show_probability"],
+                        "Ready for Smart OPD Slot Optimization",
+                        now_iso,
+                    ),
+                )
+
+        alert_count = conn.execute("SELECT COUNT(*) FROM scheduling_alerts").fetchone()[0]
+        if alert_count == 0:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            high_risk_rows = conn.execute(
+                """
+                SELECT a.*, d.name AS doctor_name
+                FROM appointments a
+                LEFT JOIN doctors d ON a.doctor_id = d.id
+                WHERE a.status IN ('Scheduled', 'Confirmed') AND a.risk_category = 'High'
+                ORDER BY a.no_show_probability DESC
+                LIMIT 6
+                """
+            ).fetchall()
+            for r in high_risk_rows:
+                conn.execute(
+                    """
+                    INSERT INTO scheduling_alerts (
+                        alert_type, severity, doctor_id, appointment_id, slot_date, slot_time,
+                        title, message, expected_revenue_recovered, is_dismissed, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        "Overbooking Opportunity",
+                        "Warning",
+                        r["doctor_id"],
+                        r["id"],
+                        r["appointment_day"],
+                        r["slot_time"] or "09:00",
+                        f"Overbooking Eligible: {r['doctor_name'] or r['department']} ({r['appointment_day']} {r['slot_time'] or '09:00'})",
+                        (
+                            f"{r['patient_code']} has {round(r['no_show_probability'] * 100, 1)}% predicted no-show risk. "
+                            f"Slot open for 1 controlled standby booking."
+                        ),
+                        round(float(r["consultation_fee"]) * 0.80, 2),
+                        now_iso,
+                    ),
+                )
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
@@ -312,27 +794,32 @@ def list_appointments(
     patient_code: Optional[str] = None,
     limit: int = 200,
 ) -> list[dict[str, Any]]:
-    query = "SELECT * FROM appointments WHERE 1=1"
+    query = """
+        SELECT a.*, COALESCE(d.name, '') AS doctor_name
+        FROM appointments a
+        LEFT JOIN doctors d ON a.doctor_id = d.id
+        WHERE 1=1
+    """
     params: list[Any] = []
 
     if search:
         like = f"%{search.strip()}%"
-        query += " AND (patient_name LIKE ? OR patient_code LIKE ? OR neighbourhood LIKE ? OR department LIKE ?)"
-        params.extend([like, like, like, like])
+        query += " AND (a.patient_name LIKE ? OR a.patient_code LIKE ? OR a.neighbourhood LIKE ? OR a.department LIKE ? OR COALESCE(d.name, '') LIKE ?)"
+        params.extend([like, like, like, like, like])
     if risk_category and risk_category != "All":
-        query += " AND risk_category = ?"
+        query += " AND a.risk_category = ?"
         params.append(risk_category)
     if status and status != "All":
-        query += " AND status = ?"
+        query += " AND a.status = ?"
         params.append(status)
     if neighbourhood and neighbourhood != "All":
-        query += " AND neighbourhood = ?"
+        query += " AND a.neighbourhood = ?"
         params.append(neighbourhood.upper())
     if patient_code:
-        query += " AND patient_code = ?"
+        query += " AND a.patient_code = ?"
         params.append(patient_code.strip())
 
-    query += " ORDER BY appointment_day ASC, no_show_probability DESC, id DESC LIMIT ?"
+    query += " ORDER BY a.appointment_day ASC, a.slot_time ASC, a.no_show_probability DESC, a.id DESC LIMIT ?"
     params.append(limit)
 
     with get_connection(db_path) as conn:
@@ -342,7 +829,15 @@ def list_appointments(
 
 def get_appointment_by_id(appt_id: int, db_path: Path = DEFAULT_DB_PATH) -> Optional[dict[str, Any]]:
     with get_connection(db_path) as conn:
-        row = conn.execute("SELECT * FROM appointments WHERE id = ?", (appt_id,)).fetchone()
+        row = conn.execute(
+            """
+            SELECT a.*, COALESCE(d.name, '') AS doctor_name
+            FROM appointments a
+            LEFT JOIN doctors d ON a.doctor_id = d.id
+            WHERE a.id = ?
+            """,
+            (appt_id,),
+        ).fetchone()
     return _row_to_dict(row) if row else None
 
 
@@ -355,6 +850,7 @@ def create_appointment(
     scheduled_day = payload.get("scheduled_day") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     neighbourhood = str(payload["neighbourhood"]).strip().upper()
     gender = str(payload.get("gender", "F")).strip().upper()
+    department = payload.get("department", "General Medicine").strip()
 
     with get_connection(db_path) as conn:
         if not payload.get("patient_code"):
@@ -362,6 +858,31 @@ def create_appointment(
             patient_code = f"PT-{next_num}"
         else:
             patient_code = str(payload["patient_code"]).strip().upper()
+
+        doctor_id = payload.get("doctor_id")
+        doc = None
+        if doctor_id is not None:
+            row_doc = conn.execute("SELECT * FROM doctors WHERE id = ?", (doctor_id,)).fetchone()
+            doc = dict(row_doc) if row_doc else None
+        if doc is None:
+            doc = _resolve_doctor_for_department(conn, department)
+            doctor_id = int(doc["id"]) if doc else None
+
+        slot_time = (payload.get("slot_time") or "09:00").strip()
+        is_overbooked = int(payload.get("is_overbooked", 0) or 0)
+
+        # Auto-detect controlled overbooking if slot already holds an active appointment
+        if doctor_id is not None and payload.get("status", "Scheduled") in ("Scheduled", "Confirmed"):
+            existing_in_slot = conn.execute(
+                """
+                SELECT COUNT(*) FROM appointments
+                WHERE doctor_id = ? AND appointment_day = ? AND slot_time = ?
+                  AND status IN ('Scheduled', 'Confirmed')
+                """,
+                (doctor_id, payload["appointment_day"], slot_time),
+            ).fetchone()[0]
+            if existing_in_slot > 0:
+                is_overbooked = 1
 
         pred = predictor.predict_one(
             {
@@ -390,11 +911,12 @@ def create_appointment(
             """
             INSERT INTO appointments (
                 patient_name, patient_code, gender, age, neighbourhood, department,
+                doctor_id, slot_time, is_overbooked,
                 scheduled_day, appointment_day, scholarship, hypertension, diabetes,
                 alcoholism, handicap, sms_received, consultation_fee, status,
                 no_show_probability, risk_category, revenue_at_risk, notes,
                 created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 payload["patient_name"].strip(),
@@ -402,7 +924,10 @@ def create_appointment(
                 gender,
                 int(payload["age"]),
                 neighbourhood,
-                payload.get("department", "General Medicine").strip(),
+                department,
+                doctor_id,
+                slot_time,
+                is_overbooked,
                 scheduled_day,
                 payload["appointment_day"],
                 int(payload.get("scholarship", 0)),
@@ -436,9 +961,9 @@ def create_appointment(
                     patient_code,
                     payload["patient_name"].strip(),
                     "In-App",
-                    f"Action Required: Confirm {payload.get('department', 'Clinic')} Visit",
+                    f"Action Required: Confirm {department} Visit",
                     (
-                        f"Your appointment on {payload['appointment_day']} has been flagged for proactive "
+                        f"Your appointment on {payload['appointment_day']} at {slot_time} has been flagged for proactive "
                         f"confirmation (predicted no-show risk {round(prob * 100, 1)}%). Please confirm below."
                     ),
                     risk_cat,
@@ -448,8 +973,66 @@ def create_appointment(
                 ),
             )
 
+        doc_name = doc["name"] if doc else department
+        if is_overbooked == 1:
+            conn.execute(
+                """
+                INSERT INTO scheduling_alerts (
+                    alert_type, severity, doctor_id, appointment_id, slot_date, slot_time,
+                    title, message, expected_revenue_recovered, is_dismissed, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    "Overbooking Active",
+                    "Info",
+                    doctor_id,
+                    appt_id,
+                    payload["appointment_day"],
+                    slot_time,
+                    f"Controlled Overbooking Scheduled: {doc_name} ({payload['appointment_day']} {slot_time})",
+                    (
+                        f"Placed {payload['patient_name'].strip()} ({patient_code}) into controlled overbook slot "
+                        f"to hedge no-show risk. Expected revenue recovered: ${round(fee * (1 - prob), 2)}."
+                    ),
+                    round(fee * (1 - prob), 2),
+                    now_iso,
+                ),
+            )
+        elif risk_cat == "High" and status in ("Scheduled", "Confirmed") and (doc is None or doc["allow_overbooking"] == 1):
+            conn.execute(
+                """
+                INSERT INTO scheduling_alerts (
+                    alert_type, severity, doctor_id, appointment_id, slot_date, slot_time,
+                    title, message, expected_revenue_recovered, is_dismissed, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    "Overbooking Opportunity",
+                    "Warning",
+                    doctor_id,
+                    appt_id,
+                    payload["appointment_day"],
+                    slot_time,
+                    f"Overbooking Eligible: {doc_name} ({payload['appointment_day']} {slot_time})",
+                    (
+                        f"{patient_code} has {round(prob * 100, 1)}% no-show risk (${rev_risk} at risk). "
+                        f"Controlled overbooking buffer available for waitlist assignment."
+                    ),
+                    round(fee * 0.80, 2),
+                    now_iso,
+                ),
+            )
+
         conn.commit()
-        created = conn.execute("SELECT * FROM appointments WHERE id = ?", (appt_id,)).fetchone()
+        created = conn.execute(
+            """
+            SELECT a.*, COALESCE(d.name, '') AS doctor_name
+            FROM appointments a
+            LEFT JOIN doctors d ON a.doctor_id = d.id
+            WHERE a.id = ?
+            """,
+            (appt_id,),
+        ).fetchone()
     return _row_to_dict(created)
 
 
@@ -500,6 +1083,7 @@ def update_appointment(
             """
             UPDATE appointments
             SET patient_name = ?, gender = ?, age = ?, neighbourhood = ?, department = ?,
+                doctor_id = ?, slot_time = ?, is_overbooked = ?,
                 scheduled_day = ?, appointment_day = ?, scholarship = ?, hypertension = ?,
                 diabetes = ?, alcoholism = ?, handicap = ?, sms_received = ?,
                 consultation_fee = ?, status = ?, no_show_probability = ?,
@@ -512,6 +1096,9 @@ def update_appointment(
                 int(merged["age"]),
                 merged["neighbourhood"],
                 merged["department"],
+                merged.get("doctor_id"),
+                merged.get("slot_time") or "09:00",
+                int(merged.get("is_overbooked", 0) or 0),
                 merged["scheduled_day"],
                 merged["appointment_day"],
                 int(merged["scholarship"]),
@@ -531,7 +1118,15 @@ def update_appointment(
             ),
         )
         conn.commit()
-        updated = conn.execute("SELECT * FROM appointments WHERE id = ?", (appt_id,)).fetchone()
+        updated = conn.execute(
+            """
+            SELECT a.*, COALESCE(d.name, '') AS doctor_name
+            FROM appointments a
+            LEFT JOIN doctors d ON a.doctor_id = d.id
+            WHERE a.id = ?
+            """,
+            (appt_id,),
+        ).fetchone()
     return _row_to_dict(updated)
 
 
@@ -720,6 +1315,21 @@ def compute_dashboard_analytics(db_path: Path = DEFAULT_DB_PATH) -> dict[str, An
     with get_connection(db_path) as conn:
         appts = [dict(r) for r in conn.execute("SELECT * FROM appointments").fetchall()]
         reminders = [dict(r) for r in conn.execute("SELECT * FROM reminders").fetchall()]
+        doctors_count = conn.execute("SELECT COUNT(*) FROM doctors WHERE is_active = 1").fetchone()[0]
+        waitlist_count = conn.execute("SELECT COUNT(*) FROM waitlist WHERE status = 'Waiting'").fetchone()[0]
+        active_alerts = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT sa.*, COALESCE(d.name, '') AS doctor_name
+                FROM scheduling_alerts sa
+                LEFT JOIN doctors d ON sa.doctor_id = d.id
+                WHERE sa.is_dismissed = 0
+                ORDER BY sa.created_at DESC, sa.id DESC
+                LIMIT 20
+                """
+            ).fetchall()
+        ]
 
     total_appointments = len(appts)
     active_appts = [a for a in appts if a["status"] in ("Scheduled", "Confirmed")]
@@ -865,6 +1475,10 @@ def compute_dashboard_analytics(db_path: Path = DEFAULT_DB_PATH) -> dict[str, An
         key=lambda x: x[0],
     )
 
+    overbooked_count = sum(
+        1 for a in active_appts if int(a.get("is_overbooked") or 0) == 1
+    )
+
     return {
         "kpis": {
             "total_appointments": total_appointments,
@@ -882,7 +1496,12 @@ def compute_dashboard_analytics(db_path: Path = DEFAULT_DB_PATH) -> dict[str, An
             "total_reminders": len(reminders),
             "unread_reminders": unread_reminders,
             "acknowledged_reminders": acknowledged_reminders,
+            "doctors_count": int(doctors_count),
+            "waitlist_count": int(waitlist_count),
+            "overbooked_appointments_count": overbooked_count,
+            "active_overbooking_alerts": len(active_alerts),
         },
+        "scheduling_alerts": active_alerts,
         "risk_distribution": risk_distribution,
         "status_breakdown": status_breakdown,
         "department_breakdown": department_breakdown,
@@ -892,3 +1511,218 @@ def compute_dashboard_analytics(db_path: Path = DEFAULT_DB_PATH) -> dict[str, An
             {"patient_code": code, "patient_name": name} for code, name in patient_directory
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Doctors, Waitlist & Scheduling Alerts CRUD
+# ---------------------------------------------------------------------------
+
+
+def list_doctors(db_path: Path = DEFAULT_DB_PATH, active_only: bool = False) -> list[dict[str, Any]]:
+    query = "SELECT * FROM doctors"
+    if active_only:
+        query += " WHERE is_active = 1"
+    query += " ORDER BY department ASC, name ASC"
+    with get_connection(db_path) as conn:
+        rows = conn.execute(query).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+def get_doctor_by_id(doctor_id: int, db_path: Path = DEFAULT_DB_PATH) -> Optional[dict[str, Any]]:
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT * FROM doctors WHERE id = ?", (doctor_id,)).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+def create_doctor(payload: dict[str, Any], db_path: Path = DEFAULT_DB_PATH) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO doctors (
+                name, department, morning_start, morning_end, evening_start, evening_end,
+                slot_duration_min, working_days, consultation_fee, allow_overbooking,
+                max_overbook_per_day, is_active, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload["name"].strip(),
+                payload["department"].strip(),
+                payload.get("morning_start", "09:00"),
+                payload.get("morning_end", "13:30"),
+                payload.get("evening_start", "16:00"),
+                payload.get("evening_end", "20:00"),
+                int(payload.get("slot_duration_min", 30)),
+                payload.get("working_days", "Mon,Tue,Wed,Thu,Fri,Sat"),
+                float(payload.get("consultation_fee", 150.0)),
+                int(payload.get("allow_overbooking", 1)),
+                int(payload.get("max_overbook_per_day", 2)),
+                int(payload.get("is_active", 1)),
+                now_iso,
+            ),
+        )
+        doc_id = int(cursor.lastrowid)
+        row = conn.execute("SELECT * FROM doctors WHERE id = ?", (doc_id,)).fetchone()
+    return _row_to_dict(row)
+
+
+def update_doctor(
+    doctor_id: int, updates: dict[str, Any], db_path: Path = DEFAULT_DB_PATH
+) -> Optional[dict[str, Any]]:
+    existing = get_doctor_by_id(doctor_id, db_path)
+    if not existing:
+        return None
+    merged = {**existing}
+    for k, v in updates.items():
+        if v is not None:
+            merged[k] = v
+
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE doctors
+            SET name = ?, department = ?, morning_start = ?, morning_end = ?,
+                evening_start = ?, evening_end = ?, slot_duration_min = ?,
+                working_days = ?, consultation_fee = ?, allow_overbooking = ?,
+                max_overbook_per_day = ?, is_active = ?
+            WHERE id = ?
+            """,
+            (
+                merged["name"],
+                merged["department"],
+                merged["morning_start"],
+                merged["morning_end"],
+                merged["evening_start"],
+                merged["evening_end"],
+                int(merged["slot_duration_min"]),
+                merged["working_days"],
+                float(merged["consultation_fee"]),
+                int(merged["allow_overbooking"]),
+                int(merged["max_overbook_per_day"]),
+                int(merged["is_active"]),
+                doctor_id,
+            ),
+        )
+        row = conn.execute("SELECT * FROM doctors WHERE id = ?", (doctor_id,)).fetchone()
+    return _row_to_dict(row)
+
+
+def delete_doctor(doctor_id: int, db_path: Path = DEFAULT_DB_PATH) -> bool:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute("DELETE FROM doctors WHERE id = ?", (doctor_id,))
+        return cursor.rowcount > 0
+
+
+def list_waitlist(
+    db_path: Path = DEFAULT_DB_PATH, status: Optional[str] = "Waiting"
+) -> list[dict[str, Any]]:
+    query = "SELECT * FROM waitlist WHERE 1=1"
+    params: list[Any] = []
+    if status and status != "All":
+        query += " AND status = ?"
+        params.append(status)
+    query += " ORDER BY CASE urgency WHEN 'Urgent' THEN 1 WHEN 'Priority' THEN 2 ELSE 3 END, preferred_date ASC, id ASC"
+    with get_connection(db_path) as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+def create_waitlist_entry(
+    payload: dict[str, Any],
+    predictor: NoShowPredictor,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pred = predictor.predict_one(
+        {
+            "gender": str(payload.get("gender", "F")).strip().upper(),
+            "age": payload["age"],
+            "neighbourhood": str(payload.get("neighbourhood", "JARDIM CAMBURI")).strip().upper(),
+            "scheduled_day": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "appointment_day": payload["preferred_date"],
+            "scholarship": payload.get("scholarship", 0),
+            "hypertension": payload.get("hypertension", 0),
+            "diabetes": payload.get("diabetes", 0),
+            "alcoholism": payload.get("alcoholism", 0),
+            "handicap": payload.get("handicap", 0),
+            "sms_received": payload.get("sms_received", 1),
+            "consultation_fee": payload.get("consultation_fee", 150.0),
+        }
+    )
+
+    with get_connection(db_path) as conn:
+        if not payload.get("patient_code"):
+            next_num = conn.execute("SELECT COALESCE(MAX(id), 0) + 201 FROM waitlist").fetchone()[0]
+            patient_code = f"WL-{next_num}"
+        else:
+            patient_code = str(payload["patient_code"]).strip().upper()
+
+        cursor = conn.execute(
+            """
+            INSERT INTO waitlist (
+                patient_name, patient_code, gender, age, neighbourhood, department,
+                preferred_date, preferred_session, urgency, scholarship, hypertension,
+                diabetes, alcoholism, handicap, sms_received, consultation_fee,
+                predicted_no_show_prob, status, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Waiting', ?, ?)
+            """,
+            (
+                payload["patient_name"].strip(),
+                patient_code,
+                str(payload.get("gender", "F")).strip().upper(),
+                int(payload["age"]),
+                str(payload.get("neighbourhood", "JARDIM CAMBURI")).strip().upper(),
+                payload.get("department", "General Medicine").strip(),
+                payload["preferred_date"],
+                payload.get("preferred_session", "Any"),
+                payload.get("urgency", "Normal"),
+                int(payload.get("scholarship", 0)),
+                int(payload.get("hypertension", 0)),
+                int(payload.get("diabetes", 0)),
+                int(payload.get("alcoholism", 0)),
+                int(payload.get("handicap", 0)),
+                int(payload.get("sms_received", 1)),
+                float(payload.get("consultation_fee", 150.0)),
+                pred["no_show_probability"],
+                payload.get("notes", ""),
+                now_iso,
+            ),
+        )
+        wl_id = int(cursor.lastrowid)
+        row = conn.execute("SELECT * FROM waitlist WHERE id = ?", (wl_id,)).fetchone()
+    return _row_to_dict(row)
+
+
+def mark_waitlist_scheduled(waitlist_id: int, db_path: Path = DEFAULT_DB_PATH) -> None:
+    with get_connection(db_path) as conn:
+        conn.execute("UPDATE waitlist SET status = 'Scheduled' WHERE id = ?", (waitlist_id,))
+
+
+def delete_waitlist_entry(waitlist_id: int, db_path: Path = DEFAULT_DB_PATH) -> bool:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute("DELETE FROM waitlist WHERE id = ?", (waitlist_id,))
+        return cursor.rowcount > 0
+
+
+def list_scheduling_alerts(
+    db_path: Path = DEFAULT_DB_PATH, include_dismissed: bool = False
+) -> list[dict[str, Any]]:
+    query = """
+        SELECT sa.*, COALESCE(d.name, '') AS doctor_name
+        FROM scheduling_alerts sa
+        LEFT JOIN doctors d ON sa.doctor_id = d.id
+    """
+    if not include_dismissed:
+        query += " WHERE sa.is_dismissed = 0"
+    query += " ORDER BY sa.created_at DESC, sa.id DESC LIMIT 50"
+    with get_connection(db_path) as conn:
+        rows = conn.execute(query).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+def dismiss_scheduling_alert(alert_id: int, db_path: Path = DEFAULT_DB_PATH) -> bool:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            "UPDATE scheduling_alerts SET is_dismissed = 1 WHERE id = ?", (alert_id,)
+        )
+        return cursor.rowcount > 0

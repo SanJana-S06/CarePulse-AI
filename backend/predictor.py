@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from ml.explain import explain_single_prediction
 from ml.features import FeatureEngineer  # noqa: F401 - needed for joblib unpickling
 
 ARTIFACTS_DIR = PROJECT_ROOT / "ml" / "artifacts"
@@ -43,6 +44,7 @@ class NoShowPredictor:
         self.medium_max = float(self.metadata["risk_thresholds"]["medium_max"])
         self.model_name = str(self.evaluation["selected_model"])
         self.model_roc_auc = float(self.evaluation["calibrated_production_metrics"]["roc_auc"])
+        self.model_pr_auc = float(self.evaluation["calibrated_production_metrics"]["pr_auc"])
 
     def classify_risk(self, probability: float) -> str:
         if probability < self.low_max:
@@ -122,21 +124,31 @@ class NoShowPredictor:
             + int(int(record.get("handicap", 0) or 0) > 0)
         )
 
+        feature_signals = {
+            "lead_days": lead_days,
+            "is_same_day": lead_days == 0,
+            "chronic_condition_count": chronic_count,
+            "sms_received": sms_received,
+            "neighbourhood": str(row["Neighbourhood"]).upper(),
+        }
+
+        shap_factors: list[dict[str, Any]] = []
+        try:
+            shap_factors = explain_single_prediction(self.model, df, feature_signals)
+        except Exception:
+            shap_factors = []
+
         return {
             "no_show_probability": prob,
             "risk_category": risk_category,
             "revenue_at_risk": revenue_at_risk,
             "consultation_fee": round(fee, 2),
             "recommended_action": self.build_recommended_action(risk_category, lead_days, sms_received),
-            "feature_signals": {
-                "lead_days": lead_days,
-                "is_same_day": lead_days == 0,
-                "chronic_condition_count": chronic_count,
-                "sms_received": sms_received,
-                "neighbourhood": str(row["Neighbourhood"]).upper(),
-            },
+            "feature_signals": feature_signals,
+            "shap_factors": shap_factors,
             "model_name": self.model_name,
             "model_roc_auc": self.model_roc_auc,
+            "model_pr_auc": self.model_pr_auc,
         }
 
     def predict_batch(self, records: list[dict[str, Any]]) -> list[dict[str, Any]]:

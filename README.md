@@ -4,9 +4,9 @@ A full-stack **B.E. Machine Learning** mini project built with **React**, **Fast
 
 ## Architecture Overview
 
-- **`ml/`**: Dataset validation, zero-leakage feature engineering (`FeatureEngineer`), class-imbalance handling (`class_weight` + stratified CV threshold tuning + 3-fold sigmoid probability calibration), model comparison (`Logistic Regression`, `Random Forest`, and `XGBoost` when installed), and evaluation report generation.
-- **`backend/`**: FastAPI REST API, SQLite persistence (`appointments` & `reminders` tables), real-time ML inference (`NoShowPredictor`), and dynamic KPI/analytics aggregation.
-- **`frontend/`**: Vite + React + Plotly single-page application featuring a **Hospital Admin Dashboard** (Overview & Revenue, Appointments CRUD, Live Risk Predictor, Model Performance, Reminders Center) and a **Patient Portal** (visit management, rescheduling, booking, and reminder confirmations).
+- **`ml/`**: Dataset validation, zero-leakage feature engineering (`FeatureEngineer`), class-imbalance handling (`class_weight` + stratified CV threshold tuning + 3-fold sigmoid probability calibration), model comparison (`Logistic Regression`, `Random Forest`, and `XGBoost`), and evaluation report generation.
+- **`backend/`**: FastAPI REST API, SQLite persistence (`appointments`, `reminders`, `doctors`, `waitlist`, `scheduling_alerts`), real-time ML inference (`NoShowPredictor`), Indian OPD Smart Scheduling & MILP optimizer (`scipy.optimize.milp`), and dynamic KPI/analytics aggregation.
+- **`frontend/`**: Vite + React + Plotly single-page application featuring a **Hospital Admin Dashboard** (Overview & Revenue with Controlled Overbooking notifications, Smart OPD Scheduling, Appointments CRUD, Live Risk Predictor, Model Performance, Reminders Center) and a **Patient Portal** (visit management, rescheduling, booking, and reminder confirmations).
 
 ## Dataset & ML Pipeline Details
 

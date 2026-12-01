@@ -152,10 +152,8 @@ export default function PatientPortal({ analytics, metadata, onRefresh }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Patient Self-Service Portal</h1>
-          <p className="page-subtitle">
-            View upcoming hospital visits, acknowledge appointment reminders, reschedule, or book a new consultation.
-          </p>
+          <h1 className="page-title">My Visits &amp; Reminders</h1>
+          <div className="page-meta">Confirm attendance, reschedule, or book an OPD slot</div>
         </div>
 
         <div className="actions-row">

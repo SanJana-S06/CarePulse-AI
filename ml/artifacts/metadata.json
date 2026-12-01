@@ -1,5 +1,5 @@
 {
-  "selected_model": "Random Forest",
+  "selected_model": "Tuned XGBoost",
   "neighbourhoods": [
     "AEROPORTO",
     "ANDORINHAS",
@@ -90,7 +90,7 @@
   "risk_thresholds": {
     "low_max": 0.2,
     "medium_max": 0.35,
-    "optimal_classification_threshold": 0.2374
+    "optimal_classification_threshold": 0.2256
   },
   "baseline_noshow_rate": 0.2019,
   "default_consultation_fee": 150.0

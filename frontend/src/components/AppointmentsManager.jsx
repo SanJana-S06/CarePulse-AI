@@ -163,13 +163,11 @@ export default function AppointmentsManager({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Appointment Management (SQLite CRUD)</h1>
-          <p className="page-subtitle">
-            Create, edit, update status, send reminders, or delete appointments with live ML risk re-scoring.
-          </p>
+          <h1 className="page-title">Appointments</h1>
+          <div className="page-meta tabular">{filtered.length} showing · SQLite live CRUD</div>
         </div>
         <button type="button" className="btn btn-primary" onClick={openCreate}>
-          <Plus size={16} />
+          <Plus size={15} />
           New Appointment
         </button>
       </div>
@@ -232,8 +230,8 @@ export default function AppointmentsManager({
             <thead>
               <tr>
                 <th>Patient</th>
-                <th>Dept / Neighbourhood</th>
-                <th>Visit Date</th>
+                <th>Doctor / Dept</th>
+                <th>OPD Slot</th>
                 <th>Fee</th>
                 <th>No-Show Prob</th>
                 <th>Risk Tier</th>
@@ -259,13 +257,22 @@ export default function AppointmentsManager({
                       </div>
                     </td>
                     <td>
-                      <div>{appt.department}</div>
-                      <div style={{ fontSize: 12, color: '#64748b' }}>{appt.neighbourhood}</div>
+                      <div>{appt.doctor_name || appt.department}</div>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        {appt.department} · {appt.neighbourhood}
+                      </div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{appt.appointment_day.slice(0, 10)}</div>
-                      <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                        SMS: {appt.sms_received ? 'Sent' : 'No'}
+                      <div style={{ fontWeight: 500 }}>
+                        {appt.appointment_day.slice(0, 10)} · {appt.slot_time || '09:00'}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: '#64748b', display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <span>SMS: {appt.sms_received ? 'Sent' : 'No'}</span>
+                        {Boolean(appt.is_overbooked) && (
+                          <span className="risk-badge risk-Medium" style={{ fontSize: 10.5, padding: '1px 6px' }}>
+                            Overbooked
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>${Number(appt.consultation_fee).toFixed(0)}</td>

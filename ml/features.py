@@ -114,8 +114,8 @@ class FeatureEngineer(BaseEstimator, TransformerMixin):
         df["lead_days_log"] = np.log1p(df["lead_days"])
         df["is_same_day"] = (df["lead_days"] == 0).astype(int)
         df["scheduled_hour"] = sched_dt.dt.hour.fillna(9).astype(float)
-        df["scheduled_dayofweek"] = sched_dt.dt.dayofweek.fillna(0).astype(float)
-        df["appointment_dayofweek"] = appt_dt.dt.dayofweek.fillna(0).astype(float)
+        df["scheduled_dayofweek"] = sched_dt.dt.day_of_week.fillna(0).astype(float)
+        df["appointment_dayofweek"] = appt_dt.dt.day_of_week.fillna(0).astype(float)
         df["is_weekend_appt"] = (df["appointment_dayofweek"] >= 5).astype(int)
 
         df["chronic_condition_count"] = (
